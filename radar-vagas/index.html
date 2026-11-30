@@ -1,294 +1,4 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Radar Direto de Vagas Brasil - Liza</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- Header -->
-  <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <a href="../" class="text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 border border-slate-700 px-3 py-2 rounded-xl transition">
-          ← Hub
-        </a>
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-slate-950 font-bold text-lg">
-          ⚡
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-bold text-white text-lg tracking-tight">Vagas Brasil • Liza</h1>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              ☁️ Google Sheets
-            </span>
-          </div>
-          <p class="text-xs text-slate-400">Analista de Negócios • Product Analyst • Integrações ERP/APIs & QA</p>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- Toggle Apenas Remoto -->
-        <label class="flex items-center gap-2 bg-slate-800 border border-slate-700 px-3.5 py-2 rounded-xl cursor-pointer select-none">
-          <input type="checkbox" id="remoteOnlyToggle" checked onchange="renderJobsList()" class="sr-only peer">
-          <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-500"></div>
-          <span class="text-xs font-semibold text-white">🏠 Apenas Remotas</span>
-        </label>
-
-        <!-- Download Rápido CV -->
-        <button id="headerDownloadCvBtn" onclick="downloadStoredCv()" class="hidden items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer">
-          📄 Baixar CV
-        </button>
-
-        <!-- Botão Único Buscar -->
-        <button onclick="fetchBrazilJobs()" id="scanBtn" class="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 transition cursor-pointer">
-          <span>🔍</span> Buscar Vagas no Brasil
-        </button>
-      </div>
-    </div>
-
-    <!-- Tabs -->
-    <div class="max-w-6xl mx-auto px-4 flex gap-2 border-t border-slate-800/70 pt-1 overflow-x-auto">
-      <button onclick="switchTab('vagas')" id="tab-vagas" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-emerald-400 text-emerald-400 whitespace-nowrap cursor-pointer">
-        📋 Vagas Brasil (<span id="jobsCountBadge">0</span>)
-      </button>
-      <button onclick="switchTab('cv')" id="tab-cv" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
-        🧠 Analisar Vaga x Currículo
-      </button>
-      <button onclick="switchTab('enviadas')" id="tab-enviadas" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
-        ✅ Currículos Enviados (<span id="sentCountBadge">0</span>)
-      </button>
-      <button onclick="switchTab('linkedin')" id="tab-linkedin" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
-        💼 Otimização LinkedIn (Nota Alta)
-      </button>
-    </div>
-  </header>
-
-  <!-- Main -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
-
-    <!-- ================= ABA 1: LISTA ÚNICA DE VAGAS DO BRASIL ================= -->
-    <section id="view-vagas" class="space-y-4">
-      
-      <!-- Barra de Filtro Rápido -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 flex-1 min-w-[240px]">
-          <input type="text" id="keywordFilter" oninput="renderJobsList()" placeholder="Filtrar vagas do Brasil (ex: Product, Negócios, ERP, API, Pagamentos, QA)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-        </div>
-        <div class="flex items-center gap-2 text-xs text-slate-400">
-          <span id="statusMessage">Sincronizando com Google Sheets...</span>
-        </div>
-      </div>
-
-      <!-- Configuração rápida de Feeds RSS do Google Alertas -->
-      <details class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-2.5 text-xs">
-        <summary class="cursor-pointer font-semibold text-slate-300 select-none">
-          ➕ Conectar meus Feeds RSS do Google Alertas (Gupy, LinkedIn Brasil, Vagas.com, Catho, GeekHunter)
-        </summary>
-        <div class="pt-3 space-y-2">
-          <p class="text-[11px] text-slate-400">Cole abaixo suas URLs RSS do Google Alertas (uma por linha) para salvar na nuvem e trazer novas vagas:</p>
-          <textarea id="customRssInput" rows="2" placeholder="https://www.google.com/alerts/feeds/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"></textarea>
-          <button onclick="saveCustomRssAndFetch()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg cursor-pointer">
-            Salvar na Nuvem e Atualizar Lista
-          </button>
-        </div>
-      </details>
-
-      <!-- Lista Unificada de Vagas do Brasil -->
-      <div id="jobsContainer" class="space-y-2.5"></div>
-    </section>
-
-    <!-- ================= ABA 2: ANALISADOR VAGA X CURRÍCULO ================= -->
-    <section id="view-cv" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 space-y-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h2 class="text-sm font-bold text-white">📎 Anexar Arquivo do Currículo (PDF/DOCX)</h2>
-          <p class="text-xs text-slate-400">Deixe seu arquivo salvo aqui para baixar com 1 clique na hora de enviar nas plataformas.</p>
-          <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-emerald-500/60 rounded-xl p-6 cursor-pointer bg-slate-950/60">
-            <span class="text-2xl mb-1">📁</span>
-            <span class="text-xs font-semibold text-slate-200">Selecionar currículo</span>
-            <input type="file" accept=".pdf,.doc,.docx,.txt" onchange="handleCvUpload(event)" class="hidden">
-          </label>
-          <div id="storedCvCard" class="hidden bg-slate-950 border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between">
-            <span id="storedCvName" class="text-xs font-bold text-emerald-300 truncate pr-2"></span>
-            <div class="flex gap-2 shrink-0">
-              <button onclick="downloadStoredCv()" class="bg-emerald-500 text-slate-950 text-xs font-bold px-3 py-1 rounded-lg cursor-pointer">Baixar</button>
-              <button onclick="removeStoredCv()" class="bg-slate-800 text-slate-400 text-xs px-2 py-1 rounded-lg cursor-pointer">✕</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">📝 Texto Base do Seu Currículo</h3>
-            <span class="text-[10px] text-slate-400">Salvo no Google Sheets</span>
-          </div>
-          <textarea id="cvTextArea" rows="13" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 leading-relaxed"></textarea>
-          <button onclick="saveCvText()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs py-2 rounded-xl cursor-pointer">
-            💾 Salvar Currículo na Nuvem
-          </button>
-        </div>
-      </div>
-
-      <!-- Avaliador Detalhado Vaga por Vaga -->
-      <div class="lg:col-span-7 space-y-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-white">🧠 Diagnóstico Completo: Vaga vs. Meu Currículo</h2>
-              <p class="text-xs text-slate-400">Cole a vaga, salve no histórico e gere uma versão do currículo direcionada para ela.</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="saveAnalyzedJob()" class="text-xs font-semibold text-emerald-300 hover:text-emerald-200 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 cursor-pointer">
-                💾 Salvar Vaga
-              </button>
-              <button onclick="clearManualEval()" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 cursor-pointer">
-                Limpar
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="text" id="evalTitle" placeholder="Cargo da vaga (ex: Product Analyst Pleno)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
-            <input type="text" id="evalCompany" placeholder="Empresa (opcional)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
-          </div>
-
-          <textarea id="evalDesc" rows="7" placeholder="Cole aqui os requisitos e responsabilidades da vaga..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 leading-relaxed"></textarea>
-          
-          <div class="flex flex-wrap items-center gap-2.5">
-            <button onclick="evaluateManualJob()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 cursor-pointer">
-              🔍 Analisar Aderência
-            </button>
-            <button onclick="generateTailoredCv()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer">
-              ✨ Gerar Currículo para Esta Vaga
-            </button>
-          </div>
-
-          <!-- Resultado Detalhado -->
-          <div id="evalOutput" class="hidden space-y-4 pt-2"></div>
-
-          <!-- Currículo Adaptado à Vaga -->
-          <div id="tailoredCvBox" class="hidden bg-slate-950 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-xs font-bold text-emerald-300">📄 Currículo Gerado para a Vaga (Editável)</h3>
-                <p class="text-[11px] text-slate-400">Ajuste o que quiser antes de copiar ou baixar para enviar.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button onclick="copyTailoredCv()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-white font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer">
-                  📋 Copiar
-                </button>
-                <button onclick="downloadTailoredCvTxt()" class="text-[11px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg cursor-pointer">
-                  ⬇️ Baixar .TXT
-                </button>
-                <button onclick="printTailoredCv()" class="text-[11px] bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg cursor-pointer">
-                  🖨️ Salvar PDF
-                </button>
-              </div>
-            </div>
-            <textarea id="tailoredCvArea" rows="14" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 leading-relaxed"></textarea>
-          </div>
-        </div>
-
-        <!-- Histórico de Vagas Analisadas -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">🗂️ Histórico de Vagas Salvas (<span id="savedJobsCount">0</span>)</h3>
-            <span class="text-[11px] text-slate-400">Clique para reabrir</span>
-          </div>
-          <div id="savedJobsHistoryList" class="space-y-2"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= ABA 3: CURRÍCULOS ENVIADOS ================= -->
-    <section id="view-enviadas" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-      <h2 class="text-sm font-bold text-white">✅ Vagas onde você já enviou currículo (sincronizado no Google Sheets)</h2>
-      <div id="sentListContainer" class="space-y-2.5"></div>
-    </section>
-
-    <!-- ================= ABA 4: OTIMIZAÇÃO LINKEDIN (NOTA ALTA) ================= -->
-    <section id="view-linkedin" class="hidden space-y-6">
-      
-      <!-- Headline -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white">1. Título (Headline) de Alta Indexação</h2>
-          <button onclick="copyText('Analista de Negócios e Requisitos | Product Analyst | Integrações ERP, APIs REST, Meios de Pagamento & Crédito | BPMN, Jira, Postman')" class="text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer">
-            📋 Copiar Título
-          </button>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-emerald-300 font-medium">
-          Analista de Negócios e Requisitos | Product Analyst | Integrações ERP, APIs REST, Meios de Pagamento & Crédito | BPMN, Jira, Postman
-        </div>
-      </div>
-
-      <!-- Palavras-Chave & Top 5 Skills -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">2. Top 5 Competências Fixadas (Peso Máximo)</h2>
-            <button onclick="copyText('Análise de Negócios, Gestão de Produtos, APIs REST, Levantamento de Requisitos, Integração de Sistemas')" class="text-xs text-sky-400 hover:text-sky-300 font-semibold cursor-pointer">
-              📋 Copiar Top 5
-            </button>
-          </div>
-          <ol class="space-y-2 text-xs text-slate-200 list-decimal list-inside bg-slate-950 border border-slate-800 rounded-xl p-4">
-            <li class="font-semibold text-emerald-300">Análise de Negócios (Business Analysis)</li>
-            <li class="font-semibold text-emerald-300">Gestão de Produtos (Product Management)</li>
-            <li class="font-semibold text-emerald-300">APIs REST</li>
-            <li class="font-semibold text-emerald-300">Levantamento de Requisitos</li>
-            <li class="font-semibold text-emerald-300">Integração de Sistemas (ERP)</li>
-          </ol>
-
-          <h3 class="text-xs font-bold text-slate-300 pt-2">Banco completo de palavras-chave (adicione até 50 skills):</h3>
-          <div class="flex flex-wrap gap-1.5" id="linkedinKeywordsBox"></div>
-        </div>
-
-        <!-- Checklist Pontuação Alta -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">3. Checklist do Algoritmo LinkedIn Recruiter</h2>
-            <span id="linkedinScoreBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">0/6 concluídos</span>
-          </div>
-          <div id="linkedinChecklistContainer" class="space-y-2.5 text-xs"></div>
-        </div>
-      </div>
-
-      <!-- Texto Pronto para Seção Sobre -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white">4. Modelo Pronto para Seção "Sobre" (Otimizado para Recrutadores)</h2>
-          <button onclick="copyAboutText()" class="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg cursor-pointer">
-            📋 Copiar Texto Sobre
-          </button>
-        </div>
-        <textarea id="linkedinAboutText" rows="7" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-200 leading-relaxed">Analista de Negócios e Requisitos com forte atuação em Produto e Integrações de ERP, conectando áreas de negócio, parceiros externos e times de engenharia para entregas escaláveis.
-
-Com mais de 7 anos de experiência prévia em Garantia da Qualidade (QA) e automação, trago uma visão técnica aprofundada sobre arquitetura de APIs REST, webhooks, filas e mensageria, garantindo especificações claras (BPMN, Histórias de Usuário, Critérios de Aceite/Gherkin) e redução de retrabalho no ciclo de desenvolvimento.
-
-Experiência consolidada em ecossistemas financeiros, meios de pagamento, conciliação e análise de crédito/crediário, além de automação de processos e gestão de testes integrados ao Jira e Confluence.</textarea>
-      </div>
-
-    </section>
-
-  </main>
-
-  <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 border border-emerald-500/40 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
-
-  <script>
-    const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbzpgOsTtgMWsSAE5ypbLwGBHEoTXydMv5zQf5bi_ZiCHEHHsmK2nozOb8HFPZwlLrzxSw/exec";
-    const CLOUD_TOKEN = "LIZA_HUB_2026";
-
-    const DEFAULT_CV = `ELIZAINE OROSCO (LIZA)
+const DEFAULT_CV = `ELIZAINE OROSCO (LIZA)
 Analista de Negócios e Requisitos | Product Analyst | Integrações ERP, APIs & QA
 Pós-graduada em Engenharia de Software e Qualidade de Software
 
@@ -302,24 +12,33 @@ COMPETÊNCIAS E FERRAMENTAS:
 - Qualidade & Automação: Automação de testes end-to-end e API (Robot Framework), gestão de casos de teste e automação de documentação com IA.`;
 
     const SKILL_DICTIONARY = [
-      { label: 'Análise de Negócios / Requisitos', terms: ['análise de negócios', 'analista de negócios', 'levantamento de requisitos', 'requisitos', 'business analysis', 'business analyst'] },
-      { label: 'Gestão de Produto / Product Analyst', terms: ['product analyst', 'analista de produto', 'gestão de produto', 'product owner', 'discovery', 'roadmap', 'backlog'] },
-      { label: 'Integrações de Sistemas / ERP', terms: ['erp', 'integração', 'integrações', 'parceiros', 'sistemas'] },
-      { label: 'APIs REST / Swagger / Postman', terms: ['api', 'apis', 'rest', 'restful', 'swagger', 'postman', 'json'] },
-      { label: 'Webhooks & Mensageria (RabbitMQ/Kafka)', terms: ['webhook', 'webhooks', 'mensageria', 'rabbitmq', 'kafka', 'filas', 'assíncrona'] },
-      { label: 'Meios de Pagamento & Conciliação', terms: ['pagamento', 'pagamentos', 'conciliação', 'pix', 'cartão', 'adquirência', 'fintech'] },
-      { label: 'Crédito & Crediário', terms: ['crédito', 'crediário', 'risco', 'antifraude', 'financeiro'] },
-      { label: 'Modelagem BPMN & Processos', terms: ['bpmn', 'fluxo', 'fluxos', 'processos', 'as-is', 'to-be'] },
-      { label: 'Histórias de Usuário & Gherkin / BDD', terms: ['histórias de usuário', 'user stories', 'critérios de aceite', 'gherkin', 'bdd'] },
-      { label: 'Metodologias Ágeis (Scrum / Kanban)', terms: ['scrum', 'kanban', 'ágil', 'ágeis', 'agile', 'sprint', 'cerimônias'] },
-      { label: 'Jira & Confluence', terms: ['jira', 'confluence', 'azure devops'] },
-      { label: 'QA & Automação de Testes', terms: ['qa', 'qualidade', 'testes', 'robot framework', 'homologação'] },
-      { label: 'SQL & Banco de Dados', terms: ['sql', 'banco de dados', 'queries', 'query', 'postgresql', 'mysql', 'oracle'] },
-      { label: 'Métricas de Produto (KPIs / OKRs)', terms: ['kpi', 'kpis', 'okr', 'okrs', 'métricas', 'indicadores', 'analytics'] },
-      { label: 'UX / Prototipação (Figma)', terms: ['figma', 'protótipo', 'prototipação', 'ux', 'ui', 'usabilidade'] },
-      { label: 'Power BI / Análise de Dados', terms: ['power bi', 'bi', 'dashboards', 'excel avançado', 'looker', 'metabase'] },
-      { label: 'Inglês Técnico / Avançado', terms: ['inglês', 'english', 'bilingue', 'bilíngue'] },
-      { label: 'Cloud (AWS / Azure / GCP)', terms: ['aws', 'azure', 'gcp', 'cloud', 'nuvem'] }
+      { label: 'Análise de Negócios / Requisitos', queryTerm: 'Analista de Negócios', terms: ['análise de negócios', 'analista de negócios', 'levantamento de requisitos', 'requisitos', 'business analysis', 'business analyst'] },
+      { label: 'Gestão de Produto / Product Analyst', queryTerm: 'Product Analyst', terms: ['product analyst', 'analista de produto', 'gestão de produto', 'product owner', 'discovery', 'roadmap', 'backlog'] },
+      { label: 'Integrações de Sistemas / ERP', queryTerm: 'Integrações ERP', terms: ['erp', 'integração', 'integrações', 'parceiros', 'sistemas'] },
+      { label: 'APIs REST / Swagger / Postman', queryTerm: 'APIs REST', terms: ['api', 'apis', 'rest', 'restful', 'swagger', 'postman', 'json'] },
+      { label: 'Webhooks & Mensageria (RabbitMQ/Kafka)', queryTerm: 'Webhooks Mensageria', terms: ['webhook', 'webhooks', 'mensageria', 'rabbitmq', 'kafka', 'filas', 'assíncrona'] },
+      { label: 'Meios de Pagamento & Conciliação', queryTerm: 'Meios de Pagamento', terms: ['pagamento', 'pagamentos', 'conciliação', 'pix', 'cartão', 'adquirência', 'fintech'] },
+      { label: 'Crédito & Crediário', queryTerm: 'Crédito', terms: ['crédito', 'crediário', 'risco', 'antifraude', 'financeiro'] },
+      { label: 'Modelagem BPMN & Processos', queryTerm: 'BPMN', terms: ['bpmn', 'fluxo', 'fluxos', 'processos', 'as-is', 'to-be'] },
+      { label: 'Histórias de Usuário & Gherkin / BDD', queryTerm: 'Histórias de Usuário', terms: ['histórias de usuário', 'user stories', 'critérios de aceite', 'gherkin', 'bdd'] },
+      { label: 'Metodologias Ágeis (Scrum / Kanban)', queryTerm: 'Scrum', terms: ['scrum', 'kanban', 'ágil', 'ágeis', 'agile', 'sprint', 'cerimônias'] },
+      { label: 'Jira & Confluence', queryTerm: 'Jira', terms: ['jira', 'confluence', 'azure devops'] },
+      { label: 'QA & Automação de Testes', queryTerm: 'Analista QA', terms: ['qa', 'qualidade', 'testes', 'robot framework', 'homologação'] },
+      { label: 'SQL & Banco de Dados', queryTerm: 'SQL', terms: ['sql', 'banco de dados', 'queries', 'query', 'postgresql', 'mysql', 'oracle'] },
+      { label: 'Métricas de Produto (KPIs / OKRs)', queryTerm: 'KPIs', terms: ['kpi', 'kpis', 'okr', 'okrs', 'métricas', 'indicadores', 'analytics'] },
+      { label: 'UX / Prototipação (Figma)', queryTerm: 'Figma', terms: ['figma', 'protótipo', 'prototipação', 'ux', 'ui', 'usabilidade'] },
+      { label: 'Power BI / Análise de Dados', queryTerm: 'Power BI', terms: ['power bi', 'bi', 'dashboards', 'excel avançado', 'looker', 'metabase'] },
+      { label: 'Inglês Técnico / Avançado', queryTerm: 'Inglês', terms: ['inglês', 'english', 'bilingue', 'bilíngue'] },
+      { label: 'Cloud (AWS / Azure / GCP)', queryTerm: 'Azure Cloud', terms: ['aws', 'azure', 'gcp', 'cloud', 'nuvem'] }
+    ];
+
+    const ROLE_PATTERNS = [
+      { label: 'Analista de Negócios', regex: /analista de neg[oó]cios|business analyst/i },
+      { label: 'Analista de Requisitos', regex: /analista de requisitos|levantamento de requisitos/i },
+      { label: 'Product Analyst', regex: /product analyst|analista de produto/i },
+      { label: 'Product Owner', regex: /product owner|\bpo\b/i },
+      { label: 'Analista de Integrações', regex: /integra[cç][oõ]es|api/i },
+      { label: 'Analista de QA / Testes', regex: /\bqa\b|qualidade de software|analista de testes/i }
     ];
 
     const LINKEDIN_KEYWORDS = [
@@ -337,79 +56,6 @@ COMPETÊNCIAS E FERRAMENTAS:
       { id: 'chk4', title: 'Ajustar localização estratégica se desejar SC', desc: 'Recrutadores locais filtram por raio de distância em Florianópolis / São José - SC.' },
       { id: 'chk5', title: 'Preencher experiência unificada como Analista de Negócios e Testes', desc: 'Destaque as entregas de integração, APIs, meios de pagamento e automação.' },
       { id: 'chk6', title: 'Fazer 2 a 3 comentários técnicos por semana', desc: 'Sinaliza perfil ativo para o algoritmo do LinkedIn Recruiter.' }
-    ];
-
-    const BRAZIL_JOBS = [
-      {
-        id: 'br-1',
-        title: 'Product Analyst / Analista de Produto Pleno (Integrações & Pagamentos)',
-        company: 'Gupy Brasil • Fintech / Meios de Pagamento',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Recente',
-        url: 'https://portal.gupy.io/job-search/term=Product%20Analyst%20Remoto',
-        tags: ['Product Analyst', 'APIs REST', 'Pagamentos']
-      },
-      {
-        id: 'br-2',
-        title: 'Analista de Negócios e Requisitos Sênior (ERP & APIs)',
-        company: 'Gupy Brasil • Tecnologia & ERP',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Recente',
-        url: 'https://portal.gupy.io/job-search/term=Analista%20de%20Negocios%20Remoto',
-        tags: ['Analista de Negócios', 'ERP', 'Requisitos']
-      },
-      {
-        id: 'br-3',
-        title: 'Analista de Negócios / Requisitos Técnicos (APIs & Webhooks)',
-        company: 'LinkedIn Brasil • Remoto',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Últimos 7 dias',
-        url: 'https://www.linkedin.com/jobs/search/?keywords=Analista%20de%20Neg%C3%B3cios%20API&location=Brasil&f_WT=2&f_TPR=r604800',
-        tags: ['Business Analyst', 'Webhooks', 'Jira']
-      },
-      {
-        id: 'br-4',
-        title: 'Product Owner / Analista de Produto (Crédito & Financeiro)',
-        company: 'GeekHunter Brasil • Tech',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Recente',
-        url: 'https://www.geekhunter.com.br/vagas?q=Product+Owner',
-        tags: ['Product Owner', 'Crédito', 'Scrum']
-      },
-      {
-        id: 'br-5',
-        title: 'Analista de Qualidade / QA Sênior (Automação de APIs & Robot Framework)',
-        company: 'Programathor Brasil • Remoto',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Recente',
-        url: 'https://programathor.com.br/jobs?term=QA',
-        tags: ['QA', 'APIs', 'Automação']
-      },
-      {
-        id: 'br-6',
-        title: 'Analista de Requisitos / Negócios (Sistemas & Integrações)',
-        company: 'Vagas.com.br • Remoto Brasil',
-        location: 'Remoto (Brasil)',
-        isRemote: true,
-        date: 'Recente',
-        url: 'https://www.vagas.com.br/vagas-de-analista-de-negocios?m%5B%5D=100%25+Home+Office',
-        tags: ['Vagas.com', 'Requisitos', 'BPMN']
-      },
-      {
-        id: 'br-7',
-        title: 'Analista de Negócios / Produto (Grande Florianópolis / São José - SC)',
-        company: 'LinkedIn Brasil • Santa Catarina',
-        location: 'Florianópolis / São José - SC',
-        isRemote: false,
-        date: 'Últimos 7 dias',
-        url: 'https://www.linkedin.com/jobs/search/?keywords=Analista%20de%20Neg%C3%B3cios%20OR%20Product%20Analyst&location=Florian%C3%B3polis%2C%20Santa%20Catarina%2C%20Brasil&f_TPR=r604800',
-        tags: ['Florianópolis', 'São José', 'SC']
-      }
     ];
 
     function isCloudConfigured() {
@@ -440,7 +86,7 @@ COMPETÊNCIAS E FERRAMENTAS:
     }
 
     let state = {
-      jobs: [...BRAZIL_JOBS],
+      jobs: [],
       cvText: safeGet('liza_v4_cv_text', DEFAULT_CV),
       cvFile: JSON.parse(safeGet('liza_v4_cv_file', 'null')),
       sentJobs: JSON.parse(safeGet('liza_v4_sent', '[]')),
@@ -449,6 +95,51 @@ COMPETÊNCIAS E FERRAMENTAS:
       checklist: JSON.parse(safeGet('liza_v4_li_chk', '{}'))
     };
 
+    function extractProfileFromCv(cvText) {
+      const lower = (cvText || '').toLowerCase();
+      const detectedRoles = ROLE_PATTERNS.filter(r => r.regex.test(lower)).map(r => r.label);
+      const detectedSkills = SKILL_DICTIONARY.filter(s => s.terms.some(t => lower.includes(t)));
+
+      if (!detectedRoles.length) detectedRoles.push('Analista de Negócios', 'Product Analyst');
+      return { detectedRoles, detectedSkills };
+    }
+
+    function renderExtractedProfileTags() {
+      const box = document.getElementById('extractedProfileTags');
+      if (!box) return;
+      const { detectedRoles, detectedSkills } = extractProfileFromCv(state.cvText);
+
+      const roleBadges = detectedRoles.map(r =>
+        `<span class="text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">🎯 ${escapeHtml(r)}</span>`
+      );
+      const skillBadges = detectedSkills.map(s =>
+        `<span class="text-[11px] bg-slate-950 text-sky-300 border border-slate-800 px-2.5 py-0.5 rounded-full">${escapeHtml(s.queryTerm)}</span>`
+      );
+
+      box.innerHTML = [...roleBadges, ...skillBadges].join('');
+    }
+
+    function buildQueriesFromCv() {
+      const { detectedRoles, detectedSkills } = extractProfileFromCv(state.cvText);
+      const remoteOnly = document.getElementById('remoteOnlyToggle').checked;
+      const remoteSuffix = remoteOnly ? ' remoto' : '';
+      const queries = [];
+
+      detectedRoles.slice(0, 4).forEach(role => {
+        queries.push(`vaga "${role}"${remoteSuffix}`);
+      });
+
+      const topSkillTerms = detectedSkills.slice(0, 6).map(s => s.queryTerm);
+      if (topSkillTerms.length >= 2) {
+        queries.push(`vaga "${detectedRoles[0]}" (${topSkillTerms.slice(0, 3).join(' OR ')})${remoteSuffix}`);
+      }
+      if (detectedRoles[1] && topSkillTerms.length >= 4) {
+        queries.push(`vaga "${detectedRoles[1]}" (${topSkillTerms.slice(3, 6).join(' OR ')})${remoteSuffix}`);
+      }
+
+      return [...new Set(queries)];
+    }
+
     async function init() {
       document.getElementById('cvTextArea').value = state.cvText;
       document.getElementById('customRssInput').value = state.customRss;
@@ -456,6 +147,7 @@ COMPETÊNCIAS E FERRAMENTAS:
       renderSentList();
       renderSavedJobsHistory();
       renderLinkedinTab();
+      renderExtractedProfileTags();
 
       if (isCloudConfigured()) {
         try {
@@ -465,6 +157,7 @@ COMPETÊNCIAS E FERRAMENTAS:
               state.cvText = data.config.cvText;
               safeSet('liza_v4_cv_text', state.cvText);
               document.getElementById('cvTextArea').value = state.cvText;
+              renderExtractedProfileTags();
             }
             if (data.config && typeof data.config.customRss === "string") {
               state.customRss = data.config.customRss;
@@ -497,7 +190,7 @@ COMPETÊNCIAS E FERRAMENTAS:
         } catch (e) {}
       }
 
-      fetchBrazilJobs();
+      fetchJobsFromCv();
     }
 
     function showToast(msg) {
@@ -553,68 +246,108 @@ COMPETÊNCIAS E FERRAMENTAS:
       return raw;
     }
 
-    function computeMatchScore(title, tagsOrDesc) {
-      const text = (title + ' ' + tagsOrDesc).toLowerCase();
-      const cv = state.cvText.toLowerCase();
-      const keywords = ['negócios', 'business', 'product', 'produto', 'requisitos', 'api', 'apis', 'erp', 'integra', 'pagamento', 'crédito', 'qa', 'testes', 'bpmn', 'jira', 'scrum', 'webhook'];
-      let hits = 0;
-      keywords.forEach(k => {
-        if (text.includes(k) && cv.includes(k)) hits++;
+    function computeMatchFromCv(title, descOrTags) {
+      const jobText = (title + ' ' + descOrTags).toLowerCase();
+      const { detectedRoles, detectedSkills } = extractProfileFromCv(state.cvText);
+      const matchedLabels = [];
+
+      detectedRoles.forEach(role => {
+        if (jobText.includes(role.toLowerCase())) {
+          matchedLabels.push(role);
+        }
       });
-      return Math.min(98, 72 + hits * 5);
+
+      detectedSkills.forEach(skill => {
+        if (skill.terms.some(t => jobText.includes(t))) {
+          matchedLabels.push(skill.queryTerm);
+        }
+      });
+
+      const uniqueMatches = [...new Set(matchedLabels)];
+      const score = Math.min(99, 55 + uniqueMatches.length * 9);
+      return { score, matchedTerms: uniqueMatches };
     }
 
-    async function fetchBrazilJobs() {
+    async function fetchFeedItems(feedUrl, sourceLabel) {
+      try {
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`);
+        const data = await res.json();
+        if (data.status !== 'ok' || !Array.isArray(data.items)) return [];
+
+        return data.items.map((item, idx) => {
+          const cleanTitle = (item.title || '').replace(/<[^>]*>?/gm, '').trim();
+          const cleanDesc = (item.description || '').replace(/<[^>]*>?/gm, '').trim();
+          const cleanUrl = unwrapUrl(item.link || '');
+          let host = sourceLabel;
+          try {
+            const parsedHost = new URL(cleanUrl).hostname.replace('www.', '');
+            if (!parsedHost.includes('news.google.com')) host = parsedHost;
+          } catch (e) {}
+
+          const fullText = cleanTitle + ' ' + cleanDesc;
+          const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
+          const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
+
+          return {
+            id: 'job-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+            title: cleanTitle,
+            company: host,
+            location: isRemote ? 'Remoto (Brasil)' : 'Brasil / Verificar modalidade',
+            isRemote,
+            date: (item.pubDate || '').slice(0, 10) || 'Recente',
+            url: cleanUrl,
+            description: cleanDesc,
+            matchScore: score,
+            tags: matchedTerms.length ? matchedTerms : [sourceLabel]
+          };
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function fetchJobsFromCv() {
       const btn = document.getElementById('scanBtn');
       const statusEl = document.getElementById('statusMessage');
       btn.disabled = true;
-      btn.innerHTML = '⏳ Atualizando Brasil...';
+      btn.innerHTML = '⏳ Buscando na web pelo seu CV...';
+      statusEl.textContent = 'Consultando vagas na web com base no seu currículo...';
 
-      let rssJobs = [];
+      renderExtractedProfileTags();
+      const queries = buildQueriesFromCv();
 
-      if (state.customRss.trim()) {
-        const urls = state.customRss.split(/\r?\n/).map(u => u.trim()).filter(Boolean);
-        for (const feedUrl of urls) {
-          try {
-            const rssRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`);
-            const rssData = await rssRes.json();
-            if (rssData.status === 'ok' && Array.isArray(rssData.items)) {
-              rssData.items.forEach((item, i) => {
-                const cleanTitle = item.title.replace(/<[^>]*>?/gm, '');
-                const cleanUrl = unwrapUrl(item.link);
-                let host = 'Portal Brasil';
-                try { host = new URL(cleanUrl).hostname.replace('www.', ''); } catch (e) {}
-                rssJobs.push({
-                  id: 'rss-' + i + '-' + Date.now(),
-                  title: cleanTitle,
-                  company: host,
-                  location: /remoto|remote|home office/i.test(cleanTitle + ' ' + item.description) ? 'Remoto (Brasil)' : 'Brasil / Verificar',
-                  isRemote: /remoto|remote|home office/i.test(cleanTitle + ' ' + item.description),
-                  date: (item.pubDate || '').slice(0, 10),
-                  url: cleanUrl,
-                  tags: ['Google Alertas', host]
-                });
-              });
-            }
-          } catch (e) {}
-        }
-      }
+      const webFeeds = queries.map(q => ({
+        url: `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:14d')}&hl=pt-BR&gl=BR&ceid=BR:pt-419`,
+        label: 'Busca Web (CV)'
+      }));
 
-      const seenUrls = new Set();
+      const customFeeds = state.customRss
+        .split(/\r?\n/)
+        .map(u => u.trim())
+        .filter(Boolean)
+        .map(u => ({ url: u, label: 'Google Alertas' }));
+
+      const allFeeds = [...customFeeds, ...webFeeds];
+      const resultsArrays = await Promise.all(allFeeds.map(f => fetchFeedItems(f.url, f.label)));
+
+      const seen = new Set();
       const merged = [];
-      [...rssJobs, ...BRAZIL_JOBS].forEach(job => {
-        if (!seenUrls.has(job.url)) {
-          seenUrls.add(job.url);
+      resultsArrays.flat().forEach(job => {
+        if (!job.url || !job.title) return;
+        const dedupeKey = job.title.toLowerCase().slice(0, 65);
+        if (!seen.has(job.url) && !seen.has(dedupeKey)) {
+          seen.add(job.url);
+          seen.add(dedupeKey);
           merged.push(job);
         }
       });
 
+      merged.sort((a, b) => b.matchScore - a.matchScore);
       state.jobs = merged;
+
       btn.disabled = false;
-      btn.innerHTML = '<span>🔍</span> Buscar Vagas no Brasil';
-      statusEl.textContent = isCloudConfigured()
-        ? `☁️ Sincronizado • ${merged.length} vagas`
-        : `🇧🇷 ${merged.length} vagas do Brasil prontas`;
+      btn.innerHTML = '<span>🔍</span> Buscar Vagas pelo Meu CV';
+      statusEl.textContent = `🌐 ${merged.length} vagas encontradas na web pelo seu CV`;
       renderJobsList();
     }
 
@@ -622,8 +355,8 @@ COMPETÊNCIAS E FERRAMENTAS:
       state.customRss = document.getElementById('customRssInput').value.trim();
       safeSet('liza_v4_rss', state.customRss);
       cloudPost({ action: "saveConfig", key: "customRss", value: state.customRss });
-      fetchBrazilJobs();
-      showToast('Feeds RSS salvos na nuvem e lista atualizada!');
+      fetchJobsFromCv();
+      showToast('Feeds RSS salvos na nuvem e busca atualizada!');
     }
 
     function openJobForAnalysis(idx) {
@@ -631,10 +364,10 @@ COMPETÊNCIAS E FERRAMENTAS:
       if (!job) return;
       document.getElementById('evalTitle').value = job.title;
       document.getElementById('evalCompany').value = job.company;
-      document.getElementById('evalDesc').value = `${job.title}\nLocal: ${job.location}\nPalavras-chave da vaga: ${(job.tags || []).join(', ')}\n\n(Cole abaixo a descrição completa da vaga após abrir o link para aprofundar o diagnóstico!)`;
+      document.getElementById('evalDesc').value = `${job.title}\nFonte: ${job.company}\nModalidade: ${job.location}\nTermos do CV encontrados: ${(job.tags || []).join(', ')}\n\n${job.description || '(Cole abaixo a descrição completa da vaga após abrir o link para aprofundar o diagnóstico!)'}`;
       switchTab('cv');
       evaluateManualJob();
-      showToast('Vaga carregada no analisador de currículo!');
+      showToast('Vaga carregada no diagnóstico com seu currículo!');
     }
 
     function renderJobsList() {
@@ -645,7 +378,7 @@ COMPETÊNCIAS E FERRAMENTAS:
       const filtered = state.jobs.filter(job => {
         if (remoteOnly && !job.isRemote) return false;
         if (kw) {
-          const hay = (job.title + ' ' + job.company + ' ' + (job.tags || []).join(' ')).toLowerCase();
+          const hay = (job.title + ' ' + job.company + ' ' + (job.description || '') + ' ' + (job.tags || []).join(' ')).toLowerCase();
           if (!hay.includes(kw)) return false;
         }
         return true;
@@ -654,7 +387,10 @@ COMPETÊNCIAS E FERRAMENTAS:
       document.getElementById('jobsCountBadge').textContent = filtered.length;
 
       if (!filtered.length) {
-        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400">Nenhuma vaga encontrada com esse filtro.</div>`;
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400 space-y-2">
+          <p class="font-semibold text-slate-300">Nenhuma vaga exibida com o filtro atual.</p>
+          <p>Desmarque "Apenas Remotas" ou clique em "Buscar Vagas pelo Meu CV" para atualizar.</p>
+        </div>`;
         return;
       }
 
@@ -662,29 +398,29 @@ COMPETÊNCIAS E FERRAMENTAS:
 
       container.innerHTML = filtered.map((job, idx) => {
         const isSent = state.sentJobs.some(s => s.url === job.url);
-        const match = computeMatchScore(job.title, (job.tags || []).join(' '));
+        const { score } = computeMatchFromCv(job.title, (job.description || '') + ' ' + (job.tags || []).join(' '));
 
         return `
           <div class="bg-slate-900 border ${isSent ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-slate-700 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 transition">
             <div class="space-y-1.5 flex-1 min-w-[240px]">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  Match ${match}%
+                  Match CV ${score}%
                 </span>
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-500/15 text-purple-300">
-                  🇧🇷 ${job.location}
+                  ${escapeHtml(job.location)}
                 </span>
-                <span class="text-[11px] text-slate-500">${job.company} • ${job.date}</span>
+                <span class="text-[11px] text-slate-500">${escapeHtml(job.company)} • ${escapeHtml(job.date)}</span>
               </div>
 
               <h3 class="text-sm font-bold text-white leading-snug">
-                <a href="${job.url}" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition">
-                  ${job.title}
+                <a href="${escapeHtml(job.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition">
+                  ${escapeHtml(job.title)}
                 </a>
               </h3>
 
               <div class="flex flex-wrap gap-1.5 pt-0.5">
-                ${(job.tags || []).map(t => `<span class="text-[10px] bg-slate-950 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">${t}</span>`).join('')}
+                ${(job.tags || []).map(t => `<span class="text-[10px] bg-slate-950 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">${escapeHtml(t)}</span>`).join('')}
               </div>
             </div>
 
@@ -697,7 +433,7 @@ COMPETÊNCIAS E FERRAMENTAS:
                 ${isSent ? '✅ Enviado' : 'Marcar Enviado'}
               </button>
 
-              <a href="${job.url}" target="_blank" rel="noopener noreferrer" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition">
+              <a href="${escapeHtml(job.url)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition">
                 Abrir Vaga ↗
               </a>
             </div>
@@ -723,7 +459,7 @@ COMPETÊNCIAS E FERRAMENTAS:
         showToast('✅ Salvo em Currículos Enviados (Google Sheets)!');
       }
       safeSet('liza_v4_sent', JSON.stringify(state.sentJobs));
-      cloudPost({ action : "syncSentJobs", sentJobs: state.sentJobs });
+      cloudPost({ action: "syncSentJobs", sentJobs: state.sentJobs });
       renderJobsList();
       renderSentList();
     }
@@ -738,11 +474,11 @@ COMPETÊNCIAS E FERRAMENTAS:
       container.innerHTML = state.sentJobs.map((s, idx) => `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p class="text-xs font-bold text-white">${s.title}</p>
-            <p class="text-[11px] text-slate-400">${s.company} • Enviado em ${s.sentDate}</p>
+            <p class="text-xs font-bold text-white">${escapeHtml(s.title)}</p>
+            <p class="text-[11px] text-slate-400">${escapeHtml(s.company)} • Enviado em ${escapeHtml(s.sentDate)}</p>
           </div>
           <div class="flex items-center gap-2">
-            <a href="${s.url}" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 px-3 py-1.5 rounded-lg">Ver Vaga ↗</a>
+            <a href="${escapeHtml(s.url)}" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 px-3 py-1.5 rounded-lg">Ver Vaga ↗</a>
             <button onclick="removeSent(${idx})" class="text-xs text-slate-500 hover:text-rose-400 px-2 py-1 cursor-pointer">✕</button>
           </div>
         </div>
@@ -757,15 +493,56 @@ COMPETÊNCIAS E FERRAMENTAS:
       renderJobsList();
     }
 
-    function handleCvUpload(e) {
+    async function extractTextFromUploadedFile(file) {
+      const name = file.name.toLowerCase();
+      if (name.endsWith('.txt')) {
+        return await file.text();
+      }
+      if (name.endsWith('.pdf') && window.pdfjsLib) {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        let fullText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          fullText += content.items.map(i => i.str).join(' ') + '\n';
+        }
+        return fullText.trim();
+      }
+      if (name.endsWith('.docx') && window.mammoth) {
+        const buf = await file.arrayBuffer();
+        const res = await mammoth.extractRawText({ arrayBuffer: buf });
+        return (res.value || '').trim();
+      }
+      return '';
+    }
+
+    async function handleCvUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
+
+      const labelEl = document.getElementById('uploadLabelText');
+      if (labelEl) labelEl.textContent = '⏳ Lendo texto do currículo...';
+
+      try {
+        const extractedText = await extractTextFromUploadedFile(file);
+        if (extractedText && extractedText.length > 40) {
+          state.cvText = extractedText;
+          document.getElementById('cvTextArea').value = extractedText;
+          safeSet('liza_v4_cv_text', extractedText);
+          cloudPost({ action: "saveConfig", key: "cvText", value: extractedText });
+          renderExtractedProfileTags();
+        }
+      } catch (err) {}
+
       const reader = new FileReader();
       reader.onload = ev => {
         state.cvFile = { name: file.name, dataUrl: ev.target.result };
         safeSet('liza_v4_cv_file', JSON.stringify(state.cvFile));
         renderStoredCv();
-        showToast('Currículo anexado!');
+        if (labelEl) labelEl.textContent = 'Selecionar currículo (.pdf, .docx, .txt)';
+        showToast('Currículo lido e salvo! Atualizando busca de vagas...');
+        fetchJobsFromCv();
       };
       reader.readAsDataURL(file);
     }
@@ -803,8 +580,9 @@ COMPETÊNCIAS E FERRAMENTAS:
       state.cvText = document.getElementById('cvTextArea').value;
       safeSet('liza_v4_cv_text', state.cvText);
       cloudPost({ action: "saveConfig", key: "cvText", value: state.cvText });
-      renderJobsList();
-      showToast('Currículo salvo no Google Sheets!');
+      renderExtractedProfileTags();
+      fetchJobsFromCv();
+      showToast('Currículo salvo e busca atualizada!');
     }
 
     function clearManualEval() {
@@ -900,31 +678,31 @@ COMPETÊNCIAS E FERRAMENTAS:
 
       improvementTips.push({
         area: '1. Ajuste o Título (Cabeçalho) do Currículo para esta vaga',
-        text: `Substitua o título no topo do CV por: "${targetTitleSuggestion}". Isso aumenta imediatamente o ranqueamento nos filtros ATS (Gupy, Greenhouse, LinkedIn).`
+        text: `Substitua o título no topo do CV por: "${targetTitleSuggestion}".`
       });
 
       if (missingInCv.length > 0) {
         const missingNames = missingInCv.map(m => m.label).join(', ');
         improvementTips.push({
           area: '2. Palavras-chave da vaga ausentes no seu CV (Adicione se tiver vivência)',
-          text: `A vaga pede: ${missingNames}. Inclua esses termos exatos na seção de Competências ou nos bullets da sua experiência atual (ex: se você já consultou banco de dados para validar integrações, cite "SQL / consulta a banco de dados"; se acompanhou indicadores de entrega ou conversão, cite "KPIs / métricas de produto").`
+          text: `A vaga pede: ${missingNames}. Inclua esses termos exatos na seção de Competências ou nos bullets da sua experiência atual caso faça parte da sua vivência.`
         });
       }
 
       if (isProductRole) {
         improvementTips.push({
           area: '3. Enfoque em Produto e Valor de Negócio',
-          text: `Traduza suas entregas de integração em impacto de produto: destaque como a conexão com parceiros (meios de pagamento, crédito/crediário, e-commerce) reduziu atrito no fluxo do cliente, acelerou o time-to-market e evitou falhas em produção.`
+          text: `Destaque como a integração com parceiros (meios de pagamento, crédito/crediário, e-commerce) reduziu atrito no fluxo e acelerou entregas.`
         });
       } else if (isIntegrationRole) {
         improvementTips.push({
           area: '3. Destaque Arquitetura de Integrações e Resiliência',
-          text: `Dê protagonismo aos fluxos síncronos/assíncronos que você especifica e valida: contratos REST (Swagger/Postman), tratamento de erros, webhooks, filas (RabbitMQ/Kafka) e regras de conciliação.`
+          text: `Dê protagonismo aos fluxos REST (Swagger/Postman), tratamento de erros, webhooks, filas (RabbitMQ/Kafka) e regras de conciliação.`
         });
       } else {
         improvementTips.push({
           area: '3. Conecte Engenharia e Negócio',
-          text: `Evidencie seu diferencial raro: você não apenas escreve requisitos e BPMN, mas valida tecnicamente contratos de API e critérios de aceite (Gherkin/BDD), reduzindo retrabalho entre negócio e desenvolvimento.`
+          text: `Evidencie que você escreve requisitos/BPMN e valida tecnicamente contratos de API e critérios de aceite (Gherkin/BDD).`
         });
       }
 
@@ -936,7 +714,7 @@ COMPETÊNCIAS E FERRAMENTAS:
       if (adherence < 65) {
         scoreColor = 'text-amber-400';
         barColor = 'bg-amber-500';
-        badgeLabel = 'Aderência Moderada (Precisa ajustar CV)';
+        badgeLabel = 'Aderência Moderada';
       } else if (adherence < 82) {
         scoreColor = 'text-sky-400';
         barColor = 'bg-sky-500';
@@ -949,7 +727,7 @@ COMPETÊNCIAS E FERRAMENTAS:
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Diagnóstico para a vaga</p>
-              <h3 class="text-sm font-bold text-white">${escapeHtml(title)}${company ? `• ${escapeHtml(company)}` : ''}</h3>
+              <h3 class="text-sm font-bold text-white">${escapeHtml(title)} ${company ? `• ${escapeHtml(company)}` : ''}</h3>
             </div>
             <div class="text-right">
               <span class="text-2xl font-extrabold ${scoreColor}">${adherence}%</span>
@@ -964,31 +742,27 @@ COMPETÊNCIAS E FERRAMENTAS:
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-emerald-950/20 border border-emerald-500/30 rounded-2xl p-4 space-y-2.5">
-            <h4 class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-              ✅ O que DÁ MATCH com seu currículo (${matchedSkills.length})
-            </h4>
+            <h4 class="text-xs font-bold text-emerald-300">✅ Dá match com seu CV (${matchedSkills.length})</h4>
             <ul class="space-y-1.5 text-xs text-slate-200">
               ${matchedSkills.map(m => `<li class="flex items-start gap-2"><span class="text-emerald-400 font-bold">•</span><span>${escapeHtml(m)}</span></li>`).join('')}
             </ul>
           </div>
 
           <div class="bg-rose-950/20 border border-rose-500/30 rounded-2xl p-4 space-y-2.5">
-            <h4 class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
-              ⚠️ O que NÃO DÁ MATCH / Ausente no CV (${missingInCv.length})
-            </h4>
+            <h4 class="text-xs font-bold text-rose-300">⚠️ Ausente no CV (${missingInCv.length})</h4>
             ${
               missingInCv.length > 0
                 ? `<ul class="space-y-1.5 text-xs text-slate-200">
                     ${missingInCv.map(g => `<li class="flex items-start gap-2"><span class="text-rose-400 font-bold">•</span><span>${escapeHtml(g.label)}</span></li>`).join('')}
                   </ul>`
-                : `<p class="text-xs text-slate-300 leading-relaxed">Nenhum gap técnico crítico identificado! Todos os requisitos principais desta descrição já estão cobertos no texto do seu currículo.</p>`
+                : `<p class="text-xs text-slate-300 leading-relaxed">Todos os requisitos principais já estão cobertos no texto do seu currículo.</p>`
             }
           </div>
         </div>
 
         <div class="bg-slate-950 border border-sky-500/30 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h4 class="text-xs font-bold text-sky-300">🛠️ Sugestões de Melhoria no Currículo para esta Vaga</h4>
+            <h4 class="text-xs font-bold text-sky-300">🛠️ Sugestões de Melhoria no Currículo</h4>
             <button onclick="copyText(${JSON.stringify(readyBullet)})" class="text-[11px] bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg cursor-pointer">
               📋 Copiar Bullet Pronto
             </button>
@@ -1002,11 +776,6 @@ COMPETÊNCIAS E FERRAMENTAS:
               </div>
             `).join('')}
           </div>
-
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1">
-            <p class="text-[11px] font-bold text-emerald-300">Exemplo de bullet otimizado para colar na sua experiência:</p>
-            <p class ="text-xs text-slate-200 italic">${escapeHtml(readyBullet)}</p>
-          </div>
         </div>
       `;
     }
@@ -1018,13 +787,7 @@ COMPETÊNCIAS E FERRAMENTAS:
         return;
       }
 
-      const {
-        title,
-        company,
-        matchedSkills,
-        targetTitleSuggestion
-      } = getEvaluationData();
-
+      const { title, company, matchedSkills, targetTitleSuggestion } = getEvaluationData();
       const baseCv = (document.getElementById('cvTextArea').value || state.cvText || DEFAULT_CV).trim();
       const lines = baseCv.split(/\r?\n/);
 
@@ -1044,7 +807,7 @@ COMPETÊNCIAS E FERRAMENTAS:
 
       document.getElementById('tailoredCvArea').value = adjustedLines.join('\n').replace(/\n{3,}/g, '\n\n');
       document.getElementById('tailoredCvBox').classList.remove('hidden');
-      showToast('Currículo ajustado mantendo a ordem original, sem adicionar o que você não tem!');
+      showToast('Currículo ajustado para a vaga!');
     }
 
     function copyTailoredCv() {
@@ -1122,6 +885,7 @@ COMPETÊNCIAS E FERRAMENTAS:
       } else {
         state.savedJobs.unshift(entry);
       }
+
       safeSet('liza_v4_saved_jobs', JSON.stringify(state.savedJobs));
       cloudPost({ action: "saveConfig", key: "savedJobs", value: JSON.stringify(state.savedJobs) });
       renderSavedJobsHistory();
