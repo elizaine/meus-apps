@@ -297,6 +297,7 @@ Experiência consolidada em ecossistemas financeiros, meios de pagamento, concil
 
     const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbzpgOsTtgMWsSAE5ypbLwGBHEoTXydMv5zQf5bi_ZiCHEHHsmK2nozOb8HFPZwlLrzxSw/exec";
     const CLOUD_TOKEN = "LIZA_HUB_2026";
+
     const DEFAULT_CV = `ELIZAINE OROSCO (LIZA)
 Analista de Negócios e Requisitos | Product Analyst | Integrações ERP, APIs & QA
 Pós-graduada em Engenharia de Software e Qualidade de Software
@@ -567,42 +568,93 @@ COMPETÊNCIAS E FERRAMENTAS:
       return { score, matchedTerms: uniqueMatches };
     }
 
+    function parseRssXmlFallback(xmlText, sourceLabel) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const items = [...doc.querySelectorAll("item")];
+      return items.map((node, idx) => {
+        const cleanTitle = (node.querySelector("title")?.textContent || "").trim();
+        const cleanDesc = (node.querySelector("description")?.textContent || "").replace(/<[^>]*>?/gm, "").trim();
+        const cleanUrl = unwrapUrl((node.querySelector("link")?.textContent || "").trim());
+        const pubDate = (node.querySelector("pubDate")?.textContent || "").slice(0, 10) || "Recente";
+
+        let host = sourceLabel;
+        try {
+          const parsedHost = new URL(cleanUrl).hostname.replace("www.", "");
+          if (!parsedHost.includes("news.google.com")) host = parsedHost;
+        } catch (e) {}
+
+        const fullText = cleanTitle + " " + cleanDesc;
+        const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
+        const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
+
+        return {
+          id: "job-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 6),
+          title: cleanTitle,
+          company: host,
+          location: isRemote ? "Remoto (Brasil)" : "Brasil / Verificar modalidade",
+          isRemote,
+          date: pubDate,
+          url: cleanUrl,
+          description: cleanDesc,
+          matchScore: score,
+          tags: matchedTerms.length ? matchedTerms : [sourceLabel]
+        };
+      });
+    }
+
     async function fetchFeedItems(feedUrl, sourceLabel) {
       try {
         const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`);
-        const data = await res.json();
-        if (data.status !== 'ok' || !Array.isArray(data.items)) return [];
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === "ok" && Array.isArray(data.items) && data.items.length > 0) {
+            return data.items.map((item, idx) => {
+              const cleanTitle = (item.title || "").replace(/<[^>]*>?/gm, "").trim();
+              const cleanDesc = (item.description || "").replace(/<[^>]*>?/gm, "").trim();
+              const cleanUrl = unwrapUrl(item.link || "");
+              let host = sourceLabel;
+              try {
+                const parsedHost = new URL(cleanUrl).hostname.replace("www.", "");
+                if (!parsedHost.includes("news.google.com")) host = parsedHost;
+              } catch (e) {}
 
-        return data.items.map((item, idx) => {
-          const cleanTitle = (item.title || '').replace(/<[^>]*>?/gm, '').trim();
-          const cleanDesc = (item.description || '').replace(/<[^>]*>?/gm, '').trim();
-          const cleanUrl = unwrapUrl(item.link || '');
-          let host = sourceLabel;
-          try {
-            const parsedHost = new URL(cleanUrl).hostname.replace('www.', '');
-            if (!parsedHost.includes('news.google.com')) host = parsedHost;
-          } catch (e) {}
+              const fullText = cleanTitle + " " + cleanDesc;
+              const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
+              const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
 
-          const fullText = cleanTitle + ' ' + cleanDesc;
-          const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
-          const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
+              return {
+                id: "job-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 6),
+                title: cleanTitle,
+                company: host,
+                location: isRemote ? "Remoto (Brasil)" : "Brasil / Verificar modalidade",
+                isRemote,
+                date: (item.pubDate || "").slice(0, 10) || "Recente",
+                url: cleanUrl,
+                description: cleanDesc,
+                matchScore: score,
+                tags: matchedTerms.length ? matchedTerms : [sourceLabel]
+              };
+            });
+          }
+        }
+      } catch (e) {}
 
-          return {
-            id: 'job-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
-            title: cleanTitle,
-            company: host,
-            location: isRemote ? 'Remoto (Brasil)' : 'Brasil / Verificar modalidade',
-            isRemote,
-            date: (item.pubDate || '').slice(0, 10) || 'Recente',
-            url: cleanUrl,
-            description: cleanDesc,
-            matchScore: score,
-            tags: matchedTerms.length ? matchedTerms : [sourceLabel]
-          };
-        });
-      } catch (e) {
-        return [];
+      const fallbackProxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(feedUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(feedUrl)}`
+      ];
+
+      for (const proxyUrl of fallbackProxies) {
+        try {
+          const r = await fetch(proxyUrl);
+          if (!r.ok) continue;
+          const xmlText = await r.text();
+          const parsed = parseRssXmlFallback(xmlText, sourceLabel);
+          if (parsed.length > 0) return parsed;
+        } catch (e) {}
       }
+
+      return [];
     }
 
     async function fetchJobsFromCv() {
