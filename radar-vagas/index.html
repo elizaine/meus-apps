@@ -31,7 +31,7 @@
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-white text-lg tracking-tight">Radar de Vagas • Liza</h1>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              ☁️ Google Sheets
+              ☁️ Apps Script + Sheets
             </span>
           </div>
           <p class="text-xs text-slate-400">Busca dinâmica na web guiada pelo seu currículo</p>
@@ -568,92 +568,57 @@ COMPETÊNCIAS E FERRAMENTAS:
       return { score, matchedTerms: uniqueMatches };
     }
 
-    function parseRssXmlFallback(xmlText, sourceLabel) {
-      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const items = [...doc.querySelectorAll("item")];
-      return items.map((node, idx) => {
-        const cleanTitle = (node.querySelector("title")?.textContent || "").trim();
-        const cleanDesc = (node.querySelector("description")?.textContent || "").replace(/<[^>]*>?/gm, "").trim();
-        const cleanUrl = unwrapUrl((node.querySelector("link")?.textContent || "").trim());
-        const pubDate = (node.querySelector("pubDate")?.textContent || "").slice(0, 10) || "Recente";
-
-        let host = sourceLabel;
-        try {
-          const parsedHost = new URL(cleanUrl).hostname.replace("www.", "");
-          if (!parsedHost.includes("news.google.com")) host = parsedHost;
-        } catch (e) {}
-
-        const fullText = cleanTitle + " " + cleanDesc;
-        const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
-        const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
-
-        return {
-          id: "job-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 6),
-          title: cleanTitle,
-          company: host,
-          location: isRemote ? "Remoto (Brasil)" : "Brasil / Verificar modalidade",
-          isRemote,
-          date: pubDate,
-          url: cleanUrl,
-          description: cleanDesc,
-          matchScore: score,
-          tags: matchedTerms.length ? matchedTerms : [sourceLabel]
-        };
-      });
-    }
-
-    async function fetchFeedItems(feedUrl, sourceLabel) {
+    function normalizeRawJobItem(item, idx, sourceLabel) {
+      const cleanTitle = (item.title || "").replace(/<[^>]*>?/gm, "").trim();
+      const cleanDesc = (item.description || "").replace(/<[^>]*>?/gm, "").trim();
+      const cleanUrl = unwrapUrl(item.link || "");
+      let host = sourceLabel;
       try {
-        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.status === "ok" && Array.isArray(data.items) && data.items.length > 0) {
-            return data.items.map((item, idx) => {
-              const cleanTitle = (item.title || "").replace(/<[^>]*>?/gm, "").trim();
-              const cleanDesc = (item.description || "").replace(/<[^>]*>?/gm, "").trim();
-              const cleanUrl = unwrapUrl(item.link || "");
-              let host = sourceLabel;
-              try {
-                const parsedHost = new URL(cleanUrl).hostname.replace("www.", "");
-                if (!parsedHost.includes("news.google.com")) host = parsedHost;
-              } catch (e) {}
-
-              const fullText = cleanTitle + " " + cleanDesc;
-              const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
-              const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
-
-              return {
-                id: "job-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 6),
-                title: cleanTitle,
-                company: host,
-                location: isRemote ? "Remoto (Brasil)" : "Brasil / Verificar modalidade",
-                isRemote,
-                date: (item.pubDate || "").slice(0, 10) || "Recente",
-                url: cleanUrl,
-                description: cleanDesc,
-                matchScore: score,
-                tags: matchedTerms.length ? matchedTerms : [sourceLabel]
-              };
-            });
-          }
-        }
+        const parsedHost = new URL(cleanUrl).hostname.replace("www.", "");
+        if (!parsedHost.includes("news.google.com")) host = parsedHost;
       } catch (e) {}
 
-      const fallbackProxies = [
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(feedUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(feedUrl)}`
-      ];
+      const fullText = cleanTitle + " " + cleanDesc;
+      const isRemote = /remoto|remote|home office|100% digital|trabalho remoto/i.test(fullText);
+      const { score, matchedTerms } = computeMatchFromCv(cleanTitle, cleanDesc);
 
-      for (const proxyUrl of fallbackProxies) {
-        try {
-          const r = await fetch(proxyUrl);
-          if (!r.ok) continue;
-          const xmlText = await r.text();
-          const parsed = parseRssXmlFallback(xmlText, sourceLabel);
-          if (parsed.length > 0) return parsed;
-        } catch (e) {}
-      }
+      return {
+        id: "job-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 6),
+        title: cleanTitle,
+        company: host,
+        location: isRemote ? "Remoto (Brasil)" : "Brasil / Verificar modalidade",
+        isRemote,
+        date: (item.pubDate || "").slice(0, 16) || "Recente",
+        url: cleanUrl,
+        description: cleanDesc,
+        matchScore: score,
+        tags: matchedTerms.length ? matchedTerms : [sourceLabel]
+      };
+    }
 
+    async function fetchQueryViaAppsScript(queryStr) {
+      if (!isCloudConfigured()) return [];
+      try {
+        const endpoint = `${CLOUD_API_URL}?token=${encodeURIComponent(CLOUD_TOKEN)}&action=searchJobs&q=${encodeURIComponent(queryStr + " when:14d")}`;
+        const res = await fetch(endpoint);
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.jobs)) {
+          return data.jobs.map((item, idx) => normalizeRawJobItem(item, idx, "Busca Web (CV)"));
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    async function fetchCustomRssFeed(feedUrl) {
+      try {
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (data.status === "ok" && Array.isArray(data.items)) {
+          return data.items.map((item, idx) => normalizeRawJobItem(item, idx, "Google Alertas"));
+        }
+      } catch (e) {}
       return [];
     }
 
@@ -662,28 +627,24 @@ COMPETÊNCIAS E FERRAMENTAS:
       const statusEl = document.getElementById('statusMessage');
       btn.disabled = true;
       btn.innerHTML = '⏳ Buscando na web pelo seu CV...';
-      statusEl.textContent = 'Consultando vagas na web com base no seu currículo...';
+      statusEl.textContent = 'Consultando vagas na web via Google Apps Script...';
 
       renderExtractedProfileTags();
       const queries = buildQueriesFromCv();
 
-      const webFeeds = queries.map(q => ({
-        url: `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:14d')}&hl=pt-BR&gl=BR&ceid=BR:pt-419`,
-        label: 'Busca Web (CV)'
-      }));
-
-      const customFeeds = state.customRss
+      const customUrls = state.customRss
         .split(/\r?\n/)
         .map(u => u.trim())
-        .filter(Boolean)
-        .map(u => ({ url: u, label: 'Google Alertas' }));
+        .filter(Boolean);
 
-      const allFeeds = [...customFeeds, ...webFeeds];
-      const resultsArrays = await Promise.all(allFeeds.map(f => fetchFeedItems(f.url, f.label)));
+      const [webResults, rssResults] = await Promise.all([
+        Promise.all(queries.map(q => fetchQueryViaAppsScript(q))),
+        Promise.all(customUrls.map(u => fetchCustomRssFeed(u)))
+      ]);
 
       const seen = new Set();
       const merged = [];
-      resultsArrays.flat().forEach(job => {
+      [...rssResults.flat(), ...webResults.flat()].forEach(job => {
         if (!job.url || !job.title) return;
         const dedupeKey = job.title.toLowerCase().slice(0, 65);
         if (!seen.has(job.url) && !seen.has(dedupeKey)) {
